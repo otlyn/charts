@@ -29,6 +29,7 @@ export type ChartOption = EChartsOption
 // Design tokens resolved to concrete colors, since ECharts can't read CSS.
 export type ChartTheme = {
   palette: readonly string[]
+  extraColors?: Readonly<Record<number, string>>
   foreground: string
   mutedForeground: string
   grid: string
@@ -52,10 +53,8 @@ export type ChartOrientation = "vertical" | "horizontal"
 export type ScalarSeriesType = "bar" | "line" | "pie" | "radar"
 export type SeriesType = ScalarSeriesType | FamilySeriesType
 
-export type ChartColor =
-  "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6"
-
-export const PALETTE_SIZE = 6
+/** A numbered CSS color token, such as `chart-1` for `--chart-1`. */
+export type ChartColor = `chart-${number}`
 
 const AREA_OPACITY = 0.2
 
@@ -108,6 +107,7 @@ export type SeriesSpec = {
   type: SeriesType
   label: string
   color: number
+  paletteSize?: number
   names: readonly string[]
   values: readonly number[]
   stack?: string
@@ -158,13 +158,32 @@ export const readSeriesRows = (
   values: rows.map((row) => Number(fieldOf(row, input.value) ?? 0)),
 })
 
-const paletteIndex = (color: ChartColor) =>
-  Number(color.slice("chart-".length)) - 1
+const paletteIndex = (color: ChartColor) => {
+  const number = Number(color.slice("chart-".length))
+  if (
+    !Number.isSafeInteger(number) ||
+    number < 1 ||
+    color !== `chart-${number}`
+  ) {
+    throw new Error(
+      `Otlyn Charts: Invalid color "${color}". Use chart-1, chart-2, etc.`
+    )
+  }
+  return number - 1
+}
+
+const cycle = (index: number, size?: number) =>
+  size === undefined ? index : index % Math.max(1, size)
+
+// An explicit starting color can be outside the automatic palette.
+export const seriesColor = (series: SeriesSpec, offset: number) =>
+  offset === 0 ? series.color : cycle(series.color + offset, series.paletteSize)
 
 export const toSeriesSpec = (
   rows: readonly object[],
   input: SeriesInput,
-  index: number
+  index: number,
+  paletteSize?: number
 ): SeriesSpec => {
   if (
     input.type === "bar" &&
@@ -175,6 +194,10 @@ export const toSeriesSpec = (
       "Otlyn Charts: Polar bars are no longer supported. Remove coordinateSystem to use Cartesian bars."
     )
   }
+  const color =
+    input.color === undefined
+      ? cycle(index, paletteSize)
+      : paletteIndex(input.color)
   if ("id" in input) {
     validateFamilyInput(input)
     const entries = familyEntries(input)
@@ -182,7 +205,8 @@ export const toSeriesSpec = (
       id: input.id,
       type: input.type,
       label: input.label,
-      color: input.color ? paletteIndex(input.color) : index,
+      color,
+      paletteSize,
       names: entries.map(({ name }) => name),
       values: entries.map(({ value }) => value),
       areaStyle: false,
@@ -196,7 +220,8 @@ export const toSeriesSpec = (
     id: input.value,
     type: input.type,
     label: input.label,
-    color: input.color ? paletteIndex(input.color) : index,
+    color,
+    paletteSize,
     ...readSeriesRows(rows, input),
     stack: input.stack,
     areaStyle: input.areaStyle ?? false,
@@ -211,8 +236,7 @@ export const toSeriesSpec = (
   }
 }
 
-export const chartColorVar = (color: number) =>
-  `var(--chart-${(color % PALETTE_SIZE) + 1})`
+export const chartColorVar = (color: number) => `var(--chart-${color + 1})`
 
 export const chartLayout = ({ series }: ChartSpec): ChartLayout => {
   const [first] = series
@@ -246,7 +270,7 @@ export const chartItems = (spec: ChartSpec): readonly ChartItem[] => {
     ? first.names.map((name, index) => ({
         id: name,
         label: name,
-        color: index,
+        color: seriesColor(first, index),
         value: first.values[index] ?? 0,
       }))
     : spec.series.map(({ id, label, color, values }) => ({
@@ -728,7 +752,9 @@ export const anyClickable = ({ series }: ChartSpec) =>
   series.some(({ clickable }) => clickable)
 
 export const paletteColor = (theme: ChartTheme, index: number) =>
-  theme.palette[index % theme.palette.length] ?? theme.foreground
+  theme.extraColors?.[index] ??
+  theme.palette[cycle(index, theme.palette.length)] ??
+  theme.foreground
 
 const base = (theme: ChartTheme, colors: readonly number[]) => ({
   ...initAnimation(chartMotion.init),
@@ -1875,7 +1901,7 @@ export const tooltipPayload = (
                 first?.name ?? "",
                 first?.name ?? "",
                 series.values[index] ?? 0,
-                index
+                seriesColor(series, index)
               ),
             ]
           : [],

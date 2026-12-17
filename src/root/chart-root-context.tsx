@@ -66,6 +66,7 @@ export const loadingAttributes = {
 export type ChartContextValue = {
   data: readonly object[]
   rootRef: React.RefObject<Element | null>
+  themeKey: string
   centerRefs: React.RefObject<Set<Element>>
   spec: ChartSpec
   layout: ChartLayout

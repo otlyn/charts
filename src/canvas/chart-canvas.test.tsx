@@ -8,6 +8,63 @@ import { chartPartConformance } from "../../test/chart-conformance"
 
 chartPartConformance("canvas")
 
+test("series and legend cycle through the scoped palette without filling gaps", async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `item${i}`)
+  const data = [
+    { month: "Jan", ...Object.fromEntries(names.map((id) => [id, 10])) },
+  ]
+  const screen = await render(
+    <Chart.Root data={data} disableAnimation data-testid="palette">
+      <Chart.Plot style={{ position: "relative", width: 500, height: 240 }}>
+        <Chart.Canvas data-testid="bars" style={{ position: "absolute" }} />
+        {names.map((name) => (
+          <Chart.Series
+            key={name}
+            input={{
+              type: "bar",
+              name: "month",
+              value: name,
+              label: name,
+              ...(name === "item0" && { color: "chart-12" as const }),
+            }}
+          />
+        ))}
+      </Chart.Plot>
+      <Chart.Legend>
+        {(item) => (
+          <Chart.LegendItem value={item.id}>{item.label}</Chart.LegendItem>
+        )}
+      </Chart.Legend>
+    </Chart.Root>
+  )
+  const root = screen.getByTestId("palette").element()
+  if (!(root instanceof HTMLElement)) throw new Error("Missing chart root")
+  const colors = (index: number) => {
+    const bar = screen
+      .getByTestId("bars")
+      .element()
+      .querySelectorAll("svg path[fill]")[index]
+    const item = screen
+      .getByRole("button", { name: names[index], exact: true })
+      .element()
+    return [
+      bar?.getAttribute("fill"),
+      getComputedStyle(item).getPropertyValue("--chart-color"),
+    ].map((value) => value?.replaceAll(" ", ""))
+  }
+  root.style.setProperty("--chart-12", "rgb(12, 12, 12)")
+  root.style.setProperty("--chart-7", "rgb(7, 7, 7)")
+  await expect.poll(() => colors(6)).toEqual(["rgb(7,7,7)", "rgb(7,7,7)"])
+  expect(colors(0)).toEqual(["rgb(12,12,12)", "rgb(12,12,12)"])
+  expect(colors(7)).toEqual(["rgb(70,128,195)", "#4680c3"])
+  expect(colors(11)).toEqual(["rgb(31,161,193)", "#1fa1c1"])
+  root.style.removeProperty("--chart-7")
+  await expect.poll(() => colors(6)).toEqual(["rgb(70,128,195)", "#4680c3"])
+  root.style.setProperty("--chart-3", "initial")
+  await expect.poll(() => colors(2)).toEqual(["rgb(70,128,195)", "#4680c3"])
+  expect(colors(0)).toEqual(["rgb(12,12,12)", "rgb(12,12,12)"])
+})
+
 test("treemap labels follow distinct namesake leaves after a preceding root hides", async () => {
   const screen = await render(
     <Chart.Root data={[]}>

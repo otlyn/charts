@@ -15,6 +15,7 @@ import {
   radiusFractions,
   SEGMENT_GAP,
   segmentGap,
+  seriesColor,
   sweepOf,
   type ChartColor,
   type ChartItem,
@@ -269,7 +270,7 @@ export const familyItems = (series: SeriesSpec): readonly ChartItem[] => {
     return input.yLabels.map((name, row) => ({
       id: name,
       label: name,
-      color: series.color + row,
+      color: seriesColor(series, row),
       value: sum(
         input.data
           .filter(({ value }) => value[1] === row)
@@ -291,7 +292,7 @@ export const familyItems = (series: SeriesSpec): readonly ChartItem[] => {
   return names.map((name, index) => ({
     id: name,
     label: name,
-    color: series.color + index,
+    color: seriesColor(series, index),
     value: sum(
       entries.filter((entry) => entry.name === name).map(({ value }) => value)
     ),
@@ -912,7 +913,7 @@ const coloredNodes = (
   nodes: readonly ChartNode[],
   theme: ChartTheme,
   spec: ChartSpec,
-  offset: number,
+  series: SeriesSpec,
   rootsOnly = false
 ): ColoredNode[] =>
   nodes.flatMap((node, index) =>
@@ -920,7 +921,7 @@ const coloredNodes = (
       ? [
           coloredBranch(
             node,
-            paletteColor(theme, offset + index),
+            paletteColor(theme, seriesColor(series, index)),
             rootsOnly ? undefined : spec
           ),
         ]
@@ -933,16 +934,16 @@ const hierarchyNodes = (
   input: { type: string; data: readonly ChartNode[] },
   theme: ChartTheme,
   spec: ChartSpec,
-  offset: number
+  series: SeriesSpec
 ): ColoredNode[] => {
   const legend = legendNodes(input)
   return legend === input.data
-    ? coloredNodes(input.data, theme, spec, offset, input.type === "treemap")
+    ? coloredNodes(input.data, theme, spec, series, input.type === "treemap")
     : input.data.map((root) =>
         coloredNode(
           root,
-          paletteColor(theme, offset),
-          coloredNodes(legend, theme, spec, offset)
+          paletteColor(theme, series.color),
+          coloredNodes(legend, theme, spec, series)
         )
       )
 }
@@ -1193,7 +1194,9 @@ const familySeriesOption = (
           {
             ...datum,
             value: Array.isArray(datum.value) ? [...datum.value] : datum.value,
-            itemStyle: { color: paletteColor(theme, series.color + index) },
+            itemStyle: {
+              color: paletteColor(theme, seriesColor(series, index)),
+            },
           },
         ]
       : []
@@ -1227,8 +1230,8 @@ const familySeriesOption = (
       const candleColors = {
         color: fill,
         borderColor: fill,
-        color0: paletteColor(theme, series.color + 1),
-        borderColor0: paletteColor(theme, series.color + 1),
+        color0: paletteColor(theme, seriesColor(series, 1)),
+        borderColor0: paletteColor(theme, seriesColor(series, 1)),
       }
       const emphasis = {
         ...common.emphasis,
@@ -1264,10 +1267,13 @@ const familySeriesOption = (
                             name: datum.name,
                             value: [...datum.value],
                             itemStyle: {
-                              color: paletteColor(theme, series.color + index),
+                              color: paletteColor(
+                                theme,
+                                seriesColor(series, index)
+                              ),
                               borderColor: paletteColor(
                                 theme,
-                                series.color + index
+                                seriesColor(series, index)
                               ),
                               borderWidth: 2,
                               borderRadius: adaptiveMarkRadius,
@@ -1335,7 +1341,7 @@ const familySeriesOption = (
               itemStyle: {
                 color: color.lerp(heatShare(value, rowValues(row)), [
                   theme.card,
-                  paletteColor(theme, series.color + row),
+                  paletteColor(theme, seriesColor(series, row)),
                 ]),
               },
             })),
@@ -1405,7 +1411,7 @@ const familySeriesOption = (
                 name,
                 value: drawn,
                 itemStyle: {
-                  color: paletteColor(theme, series.color + index),
+                  color: paletteColor(theme, seriesColor(series, index)),
                   height: height > 0 ? percent(height) : 0,
                 },
               })
@@ -1439,7 +1445,9 @@ const familySeriesOption = (
                 ),
                 shown(spec, name) ? value : 0,
               ],
-              itemStyle: { color: paletteColor(theme, series.color + index) },
+              itemStyle: {
+                color: paletteColor(theme, seriesColor(series, index)),
+              },
             })),
             renderItem: (_params, api) => {
               const baseline = api.coord([api.value(0), 0])
@@ -1495,7 +1503,7 @@ const familySeriesOption = (
               name,
               value: values[index],
               itemStyle: {
-                color: paletteColor(theme, series.color + index),
+                color: paletteColor(theme, seriesColor(series, index)),
               },
             })),
             renderItem: (params, api) => {
@@ -1587,7 +1595,7 @@ const familySeriesOption = (
     case "tree":
     case "treemap":
     case "sunburst": {
-      const nodes = hierarchyNodes(input, theme, spec, series.color)
+      const nodes = hierarchyNodes(input, theme, spec, series)
       const label = { color: theme.foreground, fontSize: 12 }
       if (input.type === "tree") {
         if (nodes.length === 0) {
@@ -1675,7 +1683,7 @@ const familySeriesOption = (
     case "graph":
     case "sankey":
     case "chord": {
-      const nodes = coloredNodes(input.data, theme, spec, series.color)
+      const nodes = coloredNodes(input.data, theme, spec, series)
       const links = input.links
         .filter(
           ({ source, target }) => shown(spec, source) && shown(spec, target)
@@ -1903,7 +1911,10 @@ const familySeriesOption = (
             emphasis: { focus: "self" },
             data: input.data
               .map((datum, index) => {
-                const routeColor = paletteColor(theme, series.color + index)
+                const routeColor = paletteColor(
+                  theme,
+                  seriesColor(series, index)
+                )
                 return {
                   ...datum,
                   coords: datum.coords.map((point) => [...point]),
@@ -2002,7 +2013,10 @@ const familySeriesOption = (
                 ? y
                 : y + (slot > last ? -step / 2 : step / 2)
               const height = visible ? step * 0.6 : 0
-              const fill = paletteColor(theme, series.color + params.dataIndex)
+              const fill = paletteColor(
+                theme,
+                seriesColor(series, params.dataIndex)
+              )
               return {
                 type: "rect",
                 silent: !visible,

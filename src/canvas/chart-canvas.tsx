@@ -92,13 +92,7 @@ import {
   moveSunburstBranches,
   type SunburstExits,
 } from "../utils/chart-sunburst.js"
-import {
-  echarts,
-  getServerThemeKey,
-  getThemeKey,
-  readChartTheme,
-  subscribeToTheme,
-} from "../utils/chart-theme.js"
+import { echarts, readChartTheme } from "../utils/chart-theme.js"
 import {
   areaClickParams,
   axisPointerValues,
@@ -202,6 +196,7 @@ function ChartCanvas({
 }: ChartCanvasProps) {
   const {
     spec,
+    themeKey,
     layout,
     allHidden,
     hasStackLabels,
@@ -332,11 +327,6 @@ function ChartCanvas({
     animationDisabled: boolean
     spec: ChartSpec
   } | null>(null)
-  const themeKey = React.useSyncExternalStore(
-    subscribeToTheme,
-    getThemeKey,
-    getServerThemeKey
-  )
   const revision = JSON.stringify(spec)
   const scene = chartScene(spec)
   const resized = sizeKey(spec, size)
@@ -498,7 +488,7 @@ function ChartCanvas({
       points,
       time
     )
-    const theme = readChartTheme(container)
+    const theme = readChartTheme(container, spec.series)
     group.removeAll()
     dots.forEach(({ x, y, color }) =>
       group.add(
@@ -718,7 +708,7 @@ function ChartCanvas({
       chart.resize()
     }
 
-    const theme = readChartTheme(container)
+    const theme = readChartTheme(container, spec.series)
     medianBackgroundRef.current = theme.background
     spec.series.forEach(({ family }) => {
       if (family?.type === "map") {
@@ -1278,7 +1268,7 @@ function ChartCanvas({
 
     const bandFill =
       emphasis?.kind === "band"
-        ? paletteColor(readChartTheme(container), emphasis.color)
+        ? paletteColor(readChartTheme(container, spec.series), emphasis.color)
         : null
     const target =
       emphasis?.kind === "polygon" || (parallel && emphasis)

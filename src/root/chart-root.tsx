@@ -31,6 +31,7 @@ import {
   type HiddenChangeEventDetails,
 } from "./chart-root-context.js"
 import { NO_DATA, NO_HIDDEN, toSpec } from "./chart-root-spec.js"
+import { subscribeToTheme } from "../utils/chart-theme.js"
 import { createChangeEventDetails } from "../utils/change-event-details.js"
 import { type PartProps, usePartRender } from "../utils/use-part-render.js"
 import {
@@ -123,6 +124,11 @@ export function ChartRoot({
 }: ChartRootProps) {
   const rootRef = React.useRef<Element>(null)
   useBarLabelClearance(rootRef)
+  const [theme, setTheme] = React.useState({ key: "", size: 0 })
+  useIsoLayoutEffect(() => {
+    if (!rootRef.current) return
+    return subscribeToTheme(rootRef.current, setTheme)
+  }, [])
   const subscribeToMotion = React.useCallback((notify: () => void) => {
     const query = ownerWindow(rootRef.current).matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -167,7 +173,7 @@ export function ChartRoot({
   const [drawClock] = React.useState(createDrawClock)
   const [axisLabelInteraction, setAxisLabelInteraction] =
     React.useState<AxisLabelInteraction>({ hover: null, focus: null })
-  const spec = toSpec(parts, orientation, hidden)
+  const spec = toSpec(parts, orientation, hidden, theme.size)
   const items = chartItems(spec)
   const layout = chartLayout(spec)
   const allHidden = isAllHidden(spec)
@@ -249,6 +255,7 @@ export function ChartRoot({
       value={{
         data,
         rootRef,
+        themeKey: theme.key,
         centerRefs,
         spec,
         layout,

@@ -68,6 +68,23 @@ to choose the color of the first series.
 }
 ```
 
+### Set the palette
+
+Define `--chart-1`, `--chart-2`, and as many consecutive colors as you need
+on the chart or an ancestor. When the next number is missing, automatic
+colors start over at `--chart-1`.
+
+```css
+.revenue {
+  --chart-1: #3266ac;
+  --chart-2: #278577;
+  --chart-12: #ca522b;
+}
+```
+
+Here, the third series uses `--chart-1`. To use `--chart-12` instead, set
+`color: "chart-12"` in its `input`.
+
 ### Switch to a line chart
 
 Change `type` from `"bar"` to `"line"` in the series input. The same rows

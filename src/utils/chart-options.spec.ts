@@ -130,6 +130,38 @@ test("reads names and values from the rows by field", () => {
   assert.equal(series?.color, 2)
 })
 
+test("pie legend and tooltip colors wrap together after the last token", () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ({
+    month: `M${i}`,
+    total: 1,
+  }))
+  const input = bar("total", { type: "pie" })
+  const spec = specOf(rows, [], { series: [toSeriesSpec(rows, input, 0, 13)] })
+  assert.deepEqual(
+    chartItems(spec)
+      .slice(-2)
+      .map((item) => item.color),
+    [12, 0]
+  )
+  assert.equal(
+    tooltipPayload(spec, { dataIndex: 12 }).items[0]?.color,
+    "var(--chart-13)"
+  )
+  assert.equal(
+    tooltipPayload(spec, { dataIndex: 13 }).items[0]?.color,
+    "var(--chart-1)"
+  )
+})
+
+test("color tokens require a positive integer", () => {
+  for (const color of ["chart-0", "chart--1", "chart-1.5"] as const) {
+    assert.throws(
+      () => toSeriesSpec(months, bar("desktop", { color }), 0),
+      /Invalid color/
+    )
+  }
+})
+
 test("derives the layout from the series", () => {
   const pie = {
     type: "pie",

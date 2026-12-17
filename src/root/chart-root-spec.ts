@@ -15,14 +15,17 @@ export type StoreParts = ReturnType<PartStore["getSnapshot"]>
 export const toSpec = (
   parts: StoreParts,
   orientation: ChartOrientation,
-  hidden: readonly string[]
+  hidden: readonly string[],
+  paletteSize?: number
 ): ChartSpec => {
   const entries = parts.map(({ entry }) => entry)
 
   const spec: ChartSpec = {
     series: entries
       .flatMap((entry) => (entry.kind === "series" ? [entry] : []))
-      .map(({ data, input }, index) => toSeriesSpec(data, input, index)),
+      .map(({ data, input }, index) =>
+        toSeriesSpec(data, input, index, paletteSize)
+      ),
     orientation,
     hidden,
     grid: entries.some(({ kind }) => kind === "grid"),
