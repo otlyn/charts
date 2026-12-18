@@ -13,8 +13,13 @@ test("series and legend cycle through the scoped palette without filling gaps", 
   const data = [
     { month: "Jan", ...Object.fromEntries(names.map((id) => [id, 10])) },
   ]
-  const screen = await render(
-    <Chart.Root data={data} disableAnimation data-testid="palette">
+  const chart = (section: boolean) => (
+    <Chart.Root
+      data={data}
+      disableAnimation
+      data-testid="palette"
+      render={section ? <section /> : <div />}
+    >
       <Chart.Plot style={{ position: "relative", width: 500, height: 240 }}>
         <Chart.Canvas data-testid="bars" style={{ position: "absolute" }} />
         {names.map((name) => (
@@ -37,6 +42,7 @@ test("series and legend cycle through the scoped palette without filling gaps", 
       </Chart.Legend>
     </Chart.Root>
   )
+  const screen = await render(chart(false))
   const root = screen.getByTestId("palette").element()
   if (!(root instanceof HTMLElement)) throw new Error("Missing chart root")
   const colors = (index: number) => {
@@ -63,6 +69,20 @@ test("series and legend cycle through the scoped palette without filling gaps", 
   root.style.setProperty("--chart-3", "initial")
   await expect.poll(() => colors(2)).toEqual(["rgb(70,128,195)", "#4680c3"])
   expect(colors(0)).toEqual(["rgb(12,12,12)", "rgb(12,12,12)"])
+  await screen.rerender(chart(true))
+  await expect.poll(() => colors(2)).toEqual(["rgb(130,82,199)", "#8252c7"])
+  const plot = screen.getByTestId("bars").element().parentElement!
+  plot.style.setProperty("--chart-7", "rgb(7, 7, 7)")
+  await expect.poll(() => colors(6)).toEqual(["rgb(7,7,7)", "rgb(7,7,7)"])
+  plot.style.setProperty("--chart-12", "rgb(12, 12, 12)")
+  await expect.poll(() => colors(0)).toEqual(["rgb(12,12,12)", "rgb(12,12,12)"])
+  plot.style.setProperty("--chart-3", "initial")
+  await expect.poll(() => colors(2)).toEqual(["rgb(70,128,195)", "#4680c3"])
+  plot.style.color = "red"
+  plot.style.setProperty("--chart-1", "currentColor")
+  await expect.poll(() => colors(2)).toEqual(["rgb(255,0,0)", "rgb(255,0,0)"])
+  plot.style.color = "blue"
+  await expect.poll(() => colors(2)).toEqual(["rgb(0,0,255)", "rgb(0,0,255)"])
 })
 
 test("treemap labels follow distinct namesake leaves after a preceding root hides", async () => {

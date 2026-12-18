@@ -1,5 +1,6 @@
 "use client"
 import { ownerWindow } from "@base-ui/utils/owner"
+import { useMergedRefs } from "@base-ui/utils/useMergedRefs"
 import { useControlled } from "@base-ui/utils/useControlled"
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect"
 import { useStableCallback } from "@base-ui/utils/useStableCallback"
@@ -31,7 +32,7 @@ import {
   type HiddenChangeEventDetails,
 } from "./chart-root-context.js"
 import { NO_DATA, NO_HIDDEN, toSpec } from "./chart-root-spec.js"
-import { subscribeToTheme } from "../utils/chart-theme.js"
+import { subscribeToTheme, type ThemeSnapshot } from "../utils/chart-theme.js"
 import { createChangeEventDetails } from "../utils/change-event-details.js"
 import { type PartProps, usePartRender } from "../utils/use-part-render.js"
 import {
@@ -124,11 +125,31 @@ export function ChartRoot({
 }: ChartRootProps) {
   const rootRef = React.useRef<Element>(null)
   useBarLabelClearance(rootRef)
-  const [theme, setTheme] = React.useState({ key: "", size: 0 })
-  useIsoLayoutEffect(() => {
-    if (!rootRef.current) return
-    return subscribeToTheme(rootRef.current, setTheme)
+  const [theme, setTheme] = React.useState<ThemeSnapshot>({
+    key: "",
+    size: 0,
+    colors: {},
+  })
+  const canvasRef = React.useRef<Element>(null)
+  const unsubscribe = React.useRef<(() => void) | undefined>(undefined)
+  const bindTheme = React.useCallback((scope: Element | null) => {
+    unsubscribe.current?.()
+    unsubscribe.current = scope ? subscribeToTheme(scope, setTheme) : undefined
   }, [])
+  const setRoot = React.useCallback(
+    (element: Element | null) => {
+      if (!canvasRef.current) bindTheme(element)
+    },
+    [bindTheme]
+  )
+  const mergedRootRef = useMergedRefs(rootRef, setRoot)
+  const setCanvas = React.useCallback(
+    (element: Element | null) => {
+      canvasRef.current = element
+      bindTheme(element ?? rootRef.current)
+    },
+    [bindTheme]
+  )
   const subscribeToMotion = React.useCallback((notify: () => void) => {
     const query = ownerWindow(rootRef.current).matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -240,7 +261,7 @@ export function ChartRoot({
       [orientation, layout, allHidden, loadingStatus, animationDisabled]
     ),
     props,
-    ref: rootRef,
+    ref: mergedRootRef,
     defaultStyle: barLabelClearanceDefaults,
     stateAttributesMapping: {
       allHidden: (value) => (value ? { "data-all-hidden": "" } : null),
@@ -256,6 +277,8 @@ export function ChartRoot({
         data,
         rootRef,
         themeKey: theme.key,
+        themeColors: theme.colors,
+        setCanvas,
         centerRefs,
         spec,
         layout,

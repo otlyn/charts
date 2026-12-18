@@ -1123,7 +1123,7 @@ const stackedBarSeries = (
 export const PLOT_BLEED = 8
 
 export const radiusForThickness = (thickness: number) =>
-  thickness >= 24 ? 4 : thickness >= 16 ? 2 : 0
+  thickness >= 24 ? 4 : 2
 
 const plainBarRadius = (
   spec: ChartSpec,

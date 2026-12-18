@@ -1163,7 +1163,8 @@ const markRadius = (
   const length = orientation === "horizontal" ? size.height : size.width
   const categories = new Set(data.map(({ name }) => name)).size
   const band = (length - 2 * PLOT_BLEED) / Math.max(1, categories)
-  return radiusForThickness(band * MARK_BAND_FRACTION)
+  const thickness = band * MARK_BAND_FRACTION
+  return thickness >= 16 ? radiusForThickness(thickness) : 0
 }
 
 const familySeriesOption = (

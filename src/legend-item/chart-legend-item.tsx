@@ -34,9 +34,19 @@ export function ChartLegendItem({
 }: ChartLegendItemProps) {
   const itemRef = React.useRef<HTMLElement>(null)
   const mergedRef = useMergedRefs(itemRef, ref)
-  const { items, spec, legendItem, plotItem, setLegendHover, setLegendFocus } =
-    useChartContext()
+  const {
+    items,
+    spec,
+    legendItem,
+    plotItem,
+    setLegendHover,
+    setLegendFocus,
+    themeColors,
+  } = useChartContext()
   const item = items.find(({ id }) => id === value)
+  const color =
+    item &&
+    (themeColors[`--chart-${item.color + 1}`] || chartColorVar(item.color))
   const clearHover = React.useCallback(
     () => setLegendHover((current) => (current === value ? null : current)),
     [setLegendHover, value]
@@ -83,7 +93,7 @@ export function ChartLegendItem({
       }
       className={(state) => resolveStateValue(className, state)}
       style={(state) => ({
-        ...chartColorStyle(item && chartColorVar(item.color)),
+        ...chartColorStyle(color),
         ...resolveStateValue(style, state),
       })}
       {...props}

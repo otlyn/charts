@@ -1,5 +1,6 @@
 "use client"
 import { ownerDocument, ownerWindow } from "@base-ui/utils/owner"
+import { useMergedRefs } from "@base-ui/utils/useMergedRefs"
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect"
 import { visuallyHidden } from "@base-ui/utils/visuallyHidden"
 import { graphic, type ECharts } from "echarts/core"
@@ -197,6 +198,7 @@ function ChartCanvas({
   const {
     spec,
     themeKey,
+    setCanvas,
     layout,
     allHidden,
     hasStackLabels,
@@ -259,6 +261,10 @@ function ChartCanvas({
     }
   })
   const containerRef = React.useRef<HTMLDivElement>(null)
+  const mergedContainerRef = useMergedRefs<HTMLDivElement>(
+    containerRef,
+    setCanvas
+  )
   const chartRef = React.useRef<ECharts | null>(null)
   const lineHitContextRef = React.useRef<CanvasRenderingContext2D | null>(null)
   const pointerRef = React.useRef<{ x: number; y: number } | null>(null)
@@ -1603,7 +1609,7 @@ function ChartCanvas({
     slot: "chart-canvas",
     state,
     stateAttributesMapping: canvasAttributes,
-    ref: containerRef,
+    ref: mergedContainerRef,
     props,
     defaultProps: {
       ...((familyType === "boxplot" || familyType === "candlestick") && {

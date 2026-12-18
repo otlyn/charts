@@ -14,6 +14,6 @@ export const chartBleed = "--chart-bleed"
 
 /**
  * Cartesian bars are square by default. Set a CSS length or use `adaptive`
- * for a 4px radius on bars at least 24px thick, 2px from 16px, and none below.
+ * for a 4px radius on bars at least 24px thick and 2px on thinner bars.
  */
 export const chartBarRadius = "--chart-bar-radius"

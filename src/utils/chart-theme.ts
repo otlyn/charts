@@ -1,5 +1,7 @@
 "use client"
 
+import { isHTMLElement } from "@base-ui/utils/isHTMLElement"
+import { ownerDocument, ownerWindow } from "@base-ui/utils/owner"
 import {
   BarChart,
   BoxplotChart,
@@ -100,8 +102,10 @@ export function readChartTheme(
   container: HTMLElement,
   series: readonly SeriesSpec[]
 ): ChartTheme {
-  const probe = document.createElement("span")
-  const context = document
+  const doc = ownerDocument(container)
+  const win = ownerWindow(container)
+  const probe = doc.createElement("span")
+  const context = doc
     .createElement("canvas")
     .getContext("2d", { willReadFrequently: true })!
 
@@ -110,7 +114,7 @@ export function readChartTheme(
   const resolve = (color: string) => {
     probe.style.color = color
     context.clearRect(0, 0, 1, 1)
-    context.fillStyle = getComputedStyle(probe).color
+    context.fillStyle = win.getComputedStyle(probe).color
     context.fillRect(0, 0, 1, 1)
     const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data
 
@@ -134,7 +138,7 @@ export function readChartTheme(
     barHoverFill: resolve(THEME_TOKENS.barHoverFill),
     card: resolve(THEME_TOKENS.card),
     background: resolve(THEME_TOKENS.background),
-    fontFamily: getComputedStyle(container).fontFamily,
+    fontFamily: win.getComputedStyle(container).fontFamily,
     ...readBarRadius(probe),
   }
 
@@ -146,11 +150,12 @@ export function readChartTheme(
 // Any length resolves to pixels through a radius property; percentages, which
 // would depend on the probe's size, and unset values leave the default.
 const readBarRadius = (probe: HTMLElement) => {
-  const value = getComputedStyle(probe).getPropertyValue(chartBarRadius).trim()
+  const style = ownerWindow(probe).getComputedStyle(probe)
+  const value = style.getPropertyValue(chartBarRadius).trim()
   if (value === "adaptive") return { barRadius: value } as const
   if (!value) return {}
   probe.style.borderTopLeftRadius = `var(${chartBarRadius})`
-  const radius = getComputedStyle(probe).borderTopLeftRadius
+  const radius = style.borderTopLeftRadius
 
   return radius.endsWith("px")
     ? { barRadius: Math.max(0, Number.parseFloat(radius)) }
@@ -161,36 +166,80 @@ const readBarRadius = (probe: HTMLElement) => {
 // of the key. Other inline styles, such as a scroll lock's overflow, are not.
 const inlineTokens = (style: CSSStyleDeclaration) =>
   Array.from(style)
-    .filter((name) => name.startsWith("--"))
+    .filter(
+      (name) =>
+        name.startsWith("--") && !name.startsWith("--chart-label-clearance-")
+    )
     .map((name) => `${name}:${style.getPropertyValue(name)}`)
     .join(";")
 
 export const getThemeKey = (element: Element = document.documentElement) =>
   [
     element.getAttribute("class"),
-    element instanceof HTMLElement ? inlineTokens(element.style) : "",
+    element.getAttribute("data-theme"),
+    isHTMLElement(element) ? inlineTokens(element.style) : "",
   ].join("|")
 
-export function subscribeToTheme(
-  root: Element,
-  onChange: (theme: { key: string; size: number }) => void
-) {
+const readPalette = (style: CSSStyleDeclaration) =>
+  Object.fromEntries(
+    Array.from(style)
+      .filter((name) => /^--chart-[1-9]\d*$/.test(name))
+      .sort()
+      .map((name) => {
+        const value = style.getPropertyValue(name).trim()
+        return [name, value.replace(/\bcurrentcolor\b/gi, () => style.color)]
+      })
+  )
+
+function themeAncestors(scope: Element) {
+  const { ShadowRoot } = ownerWindow(scope)
   const ancestors: Element[] = []
+  let node: Element | null = scope
+  while (node) {
+    ancestors.push(node)
+    const parent: Node | null = node.parentNode
+    node =
+      node.assignedSlot ??
+      (parent instanceof ShadowRoot ? parent.host : node.parentElement)
+  }
+  return ancestors
+}
+
+export type ThemeSnapshot = {
+  key: string
+  size: number
+  colors: Readonly<Record<string, string>>
+}
+
+export function subscribeToTheme(
+  scope: Element,
+  onChange: (theme: ThemeSnapshot) => void
+) {
+  const win = ownerWindow(scope)
+  const ancestors = themeAncestors(scope)
   let previousKey: string | undefined
   const refresh = () => {
-    const key = JSON.stringify(ancestors.map(getThemeKey))
+    const colors = readPalette(win.getComputedStyle(scope))
+    const key = JSON.stringify([ancestors.map(getThemeKey), colors])
     if (key === previousKey) return
     previousKey = key
-    const style = getComputedStyle(root)
     let size = 0
-    while (style.getPropertyValue(`--chart-${size + 1}`).trim()) size++
-    onChange({ key, size })
+    while (colors[`--chart-${size + 1}`]) size++
+    onChange({ key, size, colors })
   }
-  const observer = new MutationObserver(refresh)
-  for (let node: Element | null = root; node; node = node.parentElement) {
-    ancestors.push(node)
-    observer.observe(node, { attributeFilter: ["class", "style"] })
-  }
+  const observer = new win.MutationObserver(refresh)
+  const resize = new win.ResizeObserver(refresh)
+  ancestors.forEach((node) => {
+    observer.observe(node, {
+      attributeFilter: ["class", "style", "data-theme"],
+    })
+    resize.observe(node)
+  })
+  win.addEventListener("resize", refresh)
   refresh()
-  return () => observer.disconnect()
+  return () => {
+    observer.disconnect()
+    resize.disconnect()
+    win.removeEventListener("resize", refresh)
+  }
 }
